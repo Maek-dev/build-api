@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models;
+use App\Models\Post;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -20,12 +22,17 @@ class PostsController extends Controller
             ],
         ]);
         $path = $request->file('image')->store('posts', 'public');
-        $postId = DB::table('posts')->insertGetId([
+        // $postId = DB::table('posts')->insertGetId([
+        //     'title' => $request->title,
+        //     'body' => $request->body,
+        //     'image_url' => $path
+        // ]);
+        // $post = DB::table('posts')->where('id', $postId)->get();
+        $post = Post::create([
             'title' => $request->title,
             'body' => $request->body,
             'image_url' => $path
         ]);
-        $post = DB::table('posts')->where('id', $postId)->get();
         return response()->json([
             'message' => true,
             'data' => $post
@@ -34,20 +41,24 @@ class PostsController extends Controller
 
     public function index()
     {
-        $posts = DB::table('posts')->get();
+        // $posts = DB::table('posts')->get();
+        $post = Post::with('comments')->get();
 
         return response()->json([
             'message' => true,
-            'data' => $posts,
+            'data' => $post,
         ]);
     }
 
     public function update(Request $request, int $id)
     {
-        $post = DB::table('posts')->where('id', $id)->first();
+        // $post = DB::table('posts')->where('id', $id)->first();
+        //using ORM
+        $post = Post::find($id);
         if ($post != null) {
-            DB::table('posts')->where('id', $id)->update($request->all());
-            $post = DB::table('posts')->where('id', $id)->first();
+            // DB::table('posts')->where('id', $id)->update($request->all());
+            $post->update($request->all());
+            // $post = DB::table('posts')->where('id', $id)->first();
             return response()->json([
                 'message' => 'post updated',
                 'data' => $post,
@@ -61,18 +72,23 @@ class PostsController extends Controller
 
     public function destroy(int $id)
     {
-        $post = DB::table('posts')->where('id', $id)->first();
-        if (!empty($post)) {
-            DB::table('posts')->delete($id);
+        // $post = DB::table('posts')->where('id', $id)->first();
+        $post = Post::find($id);
+
+        if (!$post) {
             return response()->json([
-                'message' => 'post $id deleted',
-            ], 200);
+                'message' => "Post {$id} not found!"
+            ]);
         }
-        else{
-            DB::table('posts')->delete($id);
+        if ($post->comments()->exists()) {
             return response()->json([
-                'message' => 'post id : ' .$id.' not found!',
-            ], 404);
+                'message' => 'Cannot delete this post because it has comments.',
+            ], 409);
         }
+        $post->delete();
+
+        return response()->json([
+            'message' => "Post {$id} deleted.",
+        ]);
     }
 }
